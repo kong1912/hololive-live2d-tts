@@ -108,6 +108,7 @@ Results as similarity / WER. "Fine-tuned" means SoVITS 8 epochs + GPT 15 epochs 
 |---|---|---|---|---|
 | Gura (340) | 0.743 / 9% | 0.786 / 0% | **0.892 / 3%** | ~6 min |
 | Fauna (1,414) | 0.798 / 3% | 0.819 / 0% | **0.871 / 3%** | ~45 min |
+| Fauna, reading stream (894, now the default `fauna`) | – | – | 0.854 / 3% (calmer narration; scored against her stream voice) | ~90 min |
 | Mumei (951) | 0.655 / 50% | 0.856 / 5% | **0.860 / 5%** | ~25 min |
 | Shiori (1,049) | – | 0.788 / 0% | **0.868 / 6%** | ~35 min |
 

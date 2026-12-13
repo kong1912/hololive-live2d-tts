@@ -38,7 +38,7 @@ It starts everything it needs: GPT-SoVITS (if not running), a Vite server and he
 
 ### Options
 
-`--voice fauna|fauna_read|gura|mumei|shiori` (`fauna_read` = Fauna trained on a calm book-reading stream; steadier narration) · `--size 712x860` · `--fps 60` · `--framing bust|full` (`--zoom`, `--offset-y` to fine-tune) · `--pad 0.3,0.5` (idle seconds before,after speech) · `--speed 1.0` · `--only id1,id2` (re-render some) · `--audio-only` (WAV + manifest, much faster) · `--show` (visible browser, debugging)
+`--voice fauna|fauna_stream|gura|mumei|shiori` (`fauna` is trained on a calm book-reading stream, best for narration; `fauna_stream` is the earlier, chattier stream-trained voice) · `--size 712x860` · `--fps 60` · `--framing bust|full` (`--zoom`, `--offset-y` to fine-tune) · `--pad 0.3,0.5` (idle seconds before,after speech) · `--speed 1.0` · `--only id1,id2` (re-render some) · `--audio-only` (WAV + manifest, much faster) · `--show` (visible browser, debugging)
 
 Re-rendering is safe: files are overwritten. TTS results are cached by text + voice, so re-rendering unchanged text is fast.
 
