@@ -1,0 +1,22 @@
+# Third-party code, models and data (re-created by scripts/setup.ps1)
+/vendor/
+/data/
+/output/
+
+# Live2D Cubism Core is proprietary; setup copies it from holopet
+/player/public/live2d/
+
+# Node / build
+node_modules/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / local tools
+.claude/
+.vscode/
+.idea/
+*.log
