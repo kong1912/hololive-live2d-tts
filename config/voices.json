@@ -38,5 +38,14 @@
     "dataset": "Hololive Production - Shiori Novella.zip",
     "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/shiori-e15.ckpt",
     "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/shiori_e8_s2120.pth"
+  },
+  "fauna_read": {
+    "name": "Ceres Fauna (reading)",
+    "model": "04009",
+    "ref_audio": "data/voices/fauna_read/audios/g_tJQxpTAsw_005_0011833600.wav",
+    "prompt_text": "Human beings, on the contrary, have a soul which lives forever, lives after the body has been turned to dust.",
+    "prompt_lang": "en",
+    "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/fauna_read-e15.ckpt",
+    "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/fauna_read_e8_s1792.pth"
   }
 }
