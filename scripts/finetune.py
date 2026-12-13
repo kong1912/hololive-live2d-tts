@@ -96,6 +96,9 @@ def main():
     opt_dir = GSV / "logs" / a.voice
     opt_dir.mkdir(parents=True, exist_ok=True)
     steps = a.steps.split(",")
+    # The WebUI creates these at startup; the trainers fail to save without them.
+    for d in (f"SoVITS_weights_{VERSION}", f"GPT_weights_{VERSION}"):
+        (GSV / d).mkdir(exist_ok=True)
     if "prep" in steps:
         prep(a.voice, opt_dir)
     if "sovits" in steps:

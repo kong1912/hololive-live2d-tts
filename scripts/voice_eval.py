@@ -2,10 +2,11 @@
 
 Run with the GPT-SoVITS venv while the API server (start-tts.ps1) is running:
   vendor/GPT-SoVITS/.venv/Scripts/python.exe scripts/voice_eval.py refs  <voice> [--candidates 12]
-  vendor/GPT-SoVITS/.venv/Scripts/python.exe scripts/voice_eval.py model <voice> --gpt X.ckpt --sovits Y.pth [--tag name]
+  vendor/GPT-SoVITS/.venv/Scripts/python.exe scripts/voice_eval.py model <voice> [--gpt X.ckpt --sovits Y.pth] [--tag name]
 
   refs   tries the top-N reference clips (by pick_refs heuristics) and ranks them.
-  model  loads the given fine-tuned weights into the server and scores the current voices.json reference.
+  model  scores the current voices.json reference, optionally after loading fine-tuned weights
+         (--gpt/--sovits; default: the voice's weights from voices.json).
 
 Similarity = cosine between ERes2NetV2 speaker embeddings of the output and the mean
 embedding of 40 real dataset clips (the same model GPT-SoVITS v2Pro uses). Higher is better.
@@ -108,6 +109,8 @@ def main():
 
     results = []
     if a.mode == "refs":
+        v = load_voice(a.voice)  # rank references with the voice's own (fine-tuned, if any) weights
+        set_weights(v["gpt_weights"], v["sovits_weights"])
         # Cheap pre-screen: of the 60 cleanest clips, keep the ones that sound most like the speaker's average.
         pool = [(float(enc.embed(wav) @ cent), wav, text) for _, _, _, wav, _, text in rank(voice_dir)[:60]]
         pool.sort(key=lambda p: -p[0])
@@ -116,8 +119,8 @@ def main():
             results.append({"ref": str(wav.relative_to(ROOT)).replace("\\", "/"), "prompt_text": text, "sim": sim, "wer": w, "ref_sim": ref_sim})
             print(f"sim={sim:.3f} wer={w:.2f} ref_sim={ref_sim:.3f} {wav.name}: {text[:60]}", flush=True)
     else:
-        set_weights(a.gpt, a.sovits)
         v = load_voice(a.voice)
+        set_weights(a.gpt or v["gpt_weights"], a.sovits or v["sovits_weights"])
         sim, w = score(enc, cent, asr, Path(v["ref_audio"]), v["prompt_text"], out_dir, a.tag)
         results.append({"tag": a.tag, "gpt": a.gpt, "sovits": a.sovits, "sim": sim, "wer": w})
         print(f"[{a.tag}] sim={sim:.3f} wer={w:.2f}", flush=True)

@@ -111,6 +111,10 @@ if (-not $SkipDatasets) {
     $zip = Join-Path $Downloads "$($p.Name).zip"
     Get-File "$DatasetBase/$([uri]::EscapeDataString($p.Value.dataset))" $zip
     Expand-Zip $zip $dir
+    # Some datasets use wavs/ and <Name>_transcriptions.txt: normalize to audios/ and <voice>.txt.
+    if (Test-Path (Join-Path $dir 'wavs')) { Rename-Item (Join-Path $dir 'wavs') 'audios' }
+    $listing = Get-ChildItem $dir -Filter '*.txt' | Select-Object -First 1
+    if ($listing -and $listing.Name -ne "$($p.Name).txt") { Rename-Item $listing.FullName "$($p.Name).txt" }
   }
 }
 

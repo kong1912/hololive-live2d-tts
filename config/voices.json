@@ -2,25 +2,41 @@
   "fauna": {
     "name": "Ceres Fauna",
     "model": "04009",
-    "ref_audio": "data/voices/fauna/audios/fauna-s3d-840.wav",
-    "prompt_text": "I know this scale is absolutely mind-boggling. It's incredible.",
+    "ref_audio": "data/voices/fauna/audios/fauna-s2d-540.wav",
+    "prompt_text": "Fujinuma is an only child, right? We could take care of one more in his household.",
     "prompt_lang": "en",
-    "dataset": "Hololive Production - Ceres Fauna.zip"
+    "dataset": "Hololive Production - Ceres Fauna.zip",
+    "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/fauna-e15.ckpt",
+    "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/fauna_e8_s2840.pth"
   },
   "gura": {
     "name": "Gawr Gura",
     "model": "04004",
-    "ref_audio": "data/voices/gura/audios/gura-s2-287.wav",
-    "prompt_text": "Wow, that's really cool! That's gonna bring these games to so many new, like, young people that didn't even get to try it before!",
+    "ref_audio": "data/voices/gura/audios/gura-s2-109.wav",
+    "prompt_text": "I don't know, I didn't play this game. Hyrule Warriors? Is this a different... It's not Breath of the Wild, it's something...",
     "prompt_lang": "en",
-    "dataset": "Hololive Production - Gawr Gura.zip"
+    "dataset": "Hololive Production - Gawr Gura.zip",
+    "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/gura-e15.ckpt",
+    "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/gura_e8_s696.pth"
   },
   "mumei": {
     "name": "Nanashi Mumei",
     "model": "04011",
-    "ref_audio": "data/voices/mumei/audios/mumei-s3d-928.wav",
-    "prompt_text": "I know what normie means, but I don't really know what's normie anymore.",
+    "ref_audio": "data/voices/mumei/audios/mumei-s4d-486.wav",
+    "prompt_text": "Bullochie's parents are kinda off. Can't blame Bullochie anymore. Why would you ask that?",
     "prompt_lang": "en",
-    "dataset": "Hololive Production - Nanashi Mumei.zip"
+    "dataset": "Hololive Production - Nanashi Mumei.zip",
+    "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/mumei-e15.ckpt",
+    "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/mumei_e8_s1928.pth"
+  },
+  "shiori": {
+    "name": "Shiori Novella",
+    "model": "04013",
+    "ref_audio": "data/voices/shiori/audios/shiori-s4-1176.wav",
+    "prompt_text": "Oh yeah, she kinda seems a little bit like, not as meek. I mean, you know, she was almost dying, so...",
+    "prompt_lang": "en",
+    "dataset": "Hololive Production - Shiori Novella.zip",
+    "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/shiori-e15.ckpt",
+    "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/shiori_e8_s2120.pth"
   }
 }

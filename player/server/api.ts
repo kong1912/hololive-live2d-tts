@@ -15,9 +15,13 @@ const MODEL_ROOT = join(ROOT, 'vendor', 'holopet', 'model');
 const VOICES = join(ROOT, 'config', 'voices.json');
 const CACHE = join(ROOT, 'output', 'cache');
 const SESSIONS = join(ROOT, 'output', 'sessions');
-const TTS_URL = process.env.TTS_URL || 'http://127.0.0.1:9880/tts';
+const TTS_BASE = process.env.TTS_URL || 'http://127.0.0.1:9880';
 
-type Voice = { name: string; model: string; ref_audio: string; prompt_text: string; prompt_lang: string };
+type Voice = {
+  name: string; model: string; ref_audio: string; prompt_text: string; prompt_lang: string;
+  /** Optional fine-tuned weights (paths relative to the repo root). */
+  gpt_weights?: string; sovits_weights?: string;
+};
 
 const MIME: Record<string, string> = { '.json': 'application/json', '.png': 'image/png', '.moc3': 'application/octet-stream', '.wav': 'audio/wav' };
 
@@ -66,18 +70,54 @@ function listCharacters() {
   });
 }
 
-async function synthesize(body: { voice: string; text: string; lang?: string; speed?: number }) {
+/** Base GPT-SoVITS weights, used for voices without (or with missing) fine-tuned weights. */
+const BASE_WEIGHTS = {
+  gpt: join(ROOT, 'vendor/GPT-SoVITS/GPT_SoVITS/pretrained_models/s1v3.ckpt'),
+  sovits: join(ROOT, 'vendor/GPT-SoVITS/GPT_SoVITS/pretrained_models/v2Pro/s2Gv2ProPlus.pth'),
+};
+
+function weightsFor(v: Voice) {
+  const pick = (p: string | undefined, base: string) => {
+    const full = p ? resolve(ROOT, p) : base;
+    if (p && !existsSync(full)) console.warn(`[player] ${full} not found, using base weights`);
+    return existsSync(full) ? full : base;
+  };
+  return { gpt: pick(v.gpt_weights, BASE_WEIGHTS.gpt), sovits: pick(v.sovits_weights, BASE_WEIGHTS.sovits) };
+}
+
+// The GPT-SoVITS server holds one model at a time: switch only when the voice needs other weights.
+let loaded = { gpt: '', sovits: '' };
+async function useWeights(w: { gpt: string; sovits: string }) {
+  for (const kind of ['gpt', 'sovits'] as const) {
+    if (loaded[kind] === w[kind]) continue;
+    const res = await fetch(`${TTS_BASE}/set_${kind}_weights?weights_path=${encodeURIComponent(w[kind])}`);
+    if (!res.ok) throw new Error(`GPT-SoVITS could not load ${w[kind]}: ${await res.text()}`);
+    loaded[kind] = w[kind];
+  }
+}
+
+// Requests are serialized because weight switching is global to the server.
+let queue: Promise<unknown> = Promise.resolve();
+function synthesize(body: { voice: string; text: string; lang?: string; speed?: number }) {
+  const job = queue.then(() => synthesizeNow(body));
+  queue = job.catch(() => undefined);
+  return job;
+}
+
+async function synthesizeNow(body: { voice: string; text: string; lang?: string; speed?: number }) {
   const v = readVoices()[body.voice];
   if (!v) throw new Error(`Unknown voice "${body.voice}"`);
+  const weights = weightsFor(v);
   const payload = {
     text: body.text, text_lang: body.lang || 'en',
     ref_audio_path: resolve(ROOT, v.ref_audio), prompt_text: v.prompt_text, prompt_lang: v.prompt_lang,
     text_split_method: 'cut5', speed_factor: body.speed ?? 1.0, media_type: 'wav',
   };
-  const key = createHash('sha1').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+  const key = createHash('sha1').update(JSON.stringify({ payload, weights })).digest('hex').slice(0, 16);
   const file = join(CACHE, `${body.voice}-${key}.wav`);
   if (existsSync(file)) return { file, cached: true };
-  const res = await fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  await useWeights(weights);
+  const res = await fetch(`${TTS_BASE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (!res.ok) throw new Error(`GPT-SoVITS ${res.status}: ${await res.text()}`);
   mkdirSync(CACHE, { recursive: true });
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));

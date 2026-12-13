@@ -6,7 +6,7 @@ Turn a script into hololive voices and talking Live2D characters, with editing-r
 - **Animation**: the hololive Dreams Live2D models, imported from your own game install with [holopet](https://github.com/asamimei48/holopet)'s importer. Lip sync follows the generated audio, and each line can set an expression and a motion.
 - **Exports**: ProRes 4444 / VP9 WebM with alpha, `voice.wav`, one WAV per line, SRT subtitles and a JSON timeline, all in the same time base.
 
-Comes set up for **Ceres Fauna, Gawr Gura and Nanashi Mumei** (voice data: [Kit Lemonfoot's datasets](https://huggingface.co/datasets/Kit-Lemonfoot/LemonfootVoiceDatasets)). Other characters can be added in `config/voices.json`.
+Comes set up for **Ceres Fauna, Gawr Gura, Nanashi Mumei and Shiori Novella** (voice data: [Kit Lemonfoot's datasets](https://huggingface.co/datasets/Kit-Lemonfoot/LemonfootVoiceDatasets)). Other characters can be added in `config/voices.json`.
 
 > Unofficial fan project, not affiliated with COVER Corporation. No models, voices or game assets are included. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -78,13 +78,39 @@ Run them with the GPT-SoVITS Python: `vendor\GPT-SoVITS\.venv\Scripts\python.exe
 | `pick_refs.py data/voices/<voice>` | List clean 3–10 s reference-clip candidates |
 | `voice_eval.py refs <voice>` | Try reference clips and rank them by speaker similarity and ASR word error rate |
 | `voice_eval.py model <voice> --gpt .. --sovits ..` | Score fine-tuned weights the same way |
-| `finetune.py <voice>` | Fine-tune GPT-SoVITS on a voice dataset (stop the TTS server first) |
+| `finetune.py <voice>` | Fine-tune GPT-SoVITS on a voice dataset (stop the TTS server first; see below) |
 
 ## Adding a character
 
 1. Add an entry to `config/voices.json`: `model` is the 5-digit hololive Dreams character id (see `vendor\holopet\importer` `--cli --list`). `dataset` is a file name in Kit Lemonfoot's *Whisper Transcribed* folder. Alternatively, put your own `audios/` folder and `<voice>.txt` (`file.wav|Speaker|EN|text`) under `data/voices/<voice>/`.
 2. Re-run `scripts\setup.ps1` to fetch the dataset and import the model.
 3. Choose a reference clip: `voice_eval.py refs <voice>`, then copy the winner's `ref` and `prompt_text` into `voices.json`.
+
+## Improving a voice
+
+Zero-shot cloning depends heavily on the reference clip. Fine-tuning on the dataset helps much more. Measured on 3 test sentences: speaker similarity is the cosine to the real voice (ERes2NetV2), and WER is the word error rate from Whisper.
+
+Results as similarity / WER. "Fine-tuned" means SoVITS 8 epochs + GPT 15 epochs with this repo's `finetune.py`.
+
+| Voice (clips) | Zero-shot, hand-picked ref | Zero-shot, best ref | Fine-tuned | Train time* |
+|---|---|---|---|---|
+| Gura (340) | 0.743 / 9% | 0.786 / 0% | **0.892 / 3%** | ~6 min |
+| Fauna (1,414) | 0.798 / 3% | 0.819 / 0% | **0.871 / 3%** | ~45 min |
+| Mumei (951) | 0.655 / 50% | 0.856 / 5% | **0.860 / 5%** | ~25 min |
+| Shiori (1,049) | – | 0.788 / 0% | **0.868 / 6%** | ~35 min |
+
+\*RTX 5060 Laptop (8 GB). For comparison, Kit Lemonfoot's older pre-trained Shiori GPT-SoVITS model scored 0.846 / 25% on the same test.
+
+Pick the reference again after fine-tuning (`voice_eval.py refs` uses the voice's current weights). For Shiori, the best base-model reference gave 12% WER with the fine-tuned model, and a different clip brought it down to 6%.
+
+1. **Choose a reference**: `voice_eval.py refs <voice>` tries the most typical clean clips and writes `output/voice_eval/<voice>/refs_ranking.json`. Put the winner's `ref` and `prompt_text` into `voices.json`.
+2. **Fine-tune**: stop the TTS server, then run `finetune.py <voice>`. It prepares features (cached under `vendor/GPT-SoVITS/logs/<voice>`) and trains both models.
+3. **Score and enable**: restart the server, run `voice_eval.py model <voice> --gpt <ckpt> --sovits <pth>`, then set the best pair in `voices.json`:
+   ```json
+   "gpt_weights": "vendor/GPT-SoVITS/GPT_weights_v2ProPlus/gura-e15.ckpt",
+   "sovits_weights": "vendor/GPT-SoVITS/SoVITS_weights_v2ProPlus/gura_e8_s696.pth"
+   ```
+   The player switches the server's weights per speaker. If the files are missing (e.g. a fresh clone), the voice falls back to the base model.
 
 ## Project layout
 

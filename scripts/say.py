@@ -4,9 +4,11 @@ Usage: python scripts/say.py <voice> "<text>" [out.wav] [--lang en|ja|zh] [--spe
 Voices are defined in config/voices.json. The server must be running (start-tts.ps1).
 """
 import argparse
+import sys
 from pathlib import Path
 
-from tts_client import ROOT, load_voice, synthesize
+sys.path.insert(0, str(Path(__file__).parent))  # works with python -I too
+from tts_client import ROOT, load_voice, set_weights, synthesize  # noqa: E402
 
 
 def main() -> None:
@@ -18,6 +20,7 @@ def main() -> None:
     ap.add_argument("--speed", type=float, default=1.0)
     a = ap.parse_args()
     v = load_voice(a.voice)
+    set_weights(v["gpt_weights"], v["sovits_weights"])
     out = Path(a.out) if a.out else ROOT / "output" / f"{a.voice}.wav"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(synthesize(a.text, v["ref_audio"], v["prompt_text"], v["prompt_lang"], a.lang, a.speed))
