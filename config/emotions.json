@@ -1,0 +1,13 @@
+{
+  "neutral":   { "expression": "default-01" },
+  "friendly":  { "expression": "smile-01" },
+  "happy":     { "expression": "smile-02", "motion": "smile-01" },
+  "excited":   { "expression": "joy-01", "motion": "happy-01" },
+  "cheer":     { "expression": "joy-01", "motion": "motivate-01" },
+  "proud":     { "expression": "doya-01", "motion": "doya-01" },
+  "thinking":  { "expression": "default-01", "motion": "think-01" },
+  "warning":   { "expression": "serious-01", "motion": "notice-01" },
+  "surprised": { "expression": "surprise-01", "motion": "surprise-01" },
+  "sad":       { "expression": "sad-01", "motion": "sad-01" },
+  "shy":       { "expression": "shy-01", "motion": "shy-01" }
+}

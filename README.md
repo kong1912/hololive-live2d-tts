@@ -68,6 +68,16 @@ A line without `speaker:` continues the previous one. `#` starts a comment.
 
 Time 0 is the moment recording starts, so the subtitles, timeline and WAVs line up with the video.
 
+### Batch rendering for video projects (headless)
+
+For voiceovers in another project (Remotion, a video editor), render segments without the UI:
+
+```powershell
+npm run render --prefix player -- segments.json --voice fauna --out ..\my-video\public\live2d
+```
+
+`segments.json` is a list of `{id, text, emotion}`. Each segment becomes `<id>.wav` plus `<id>.webm` (VP9 with alpha, 60 fps, bust framing for a picture-in-picture), and `manifest.json` records durations and speech timing. Rendering is frame by frame, not a real-time recording, so frames are exact and lip sync follows the audio. It uses Microsoft Edge (preinstalled on Windows) headless and starts the TTS server if needed. **[AGENTS.md](AGENTS.md)** has the full format; point other coding agents at it.
+
 ### Command-line tools (`scripts/`)
 
 Run them with the GPT-SoVITS Python: `vendor\GPT-SoVITS\.venv\Scripts\python.exe scripts\<tool>.py`.
@@ -79,6 +89,8 @@ Run them with the GPT-SoVITS Python: `vendor\GPT-SoVITS\.venv\Scripts\python.exe
 | `voice_eval.py refs <voice>` | Try reference clips and rank them by speaker similarity and ASR word error rate |
 | `voice_eval.py model <voice> --gpt .. --sovits ..` | Score fine-tuned weights the same way |
 | `finetune.py <voice>` | Fine-tune GPT-SoVITS on a voice dataset (stop the TTS server first; see below) |
+| `build_dataset.py <name> --voice <voice> <YouTube URL or file>...` | Build a training dataset from streams: download (original-language track), remove BGM, slice, transcribe, filter by speaker similarity / laughter / ASR confidence |
+| `laughter.py dataset <voice>` | Score laughter in every clip of a dataset |
 
 ## Adding a character
 
@@ -115,10 +127,13 @@ Pick the reference again after fine-tuning (`voice_eval.py refs` uses the voice'
 ## Project layout
 
 ```
-config/          voices.json (voice → model, reference clip), tts_infer.yaml (GPT-SoVITS)
+config/          voices.json (voice → model, reference clip, weights), emotions.json (emotion → face/motion),
+                 tts_infer.yaml (GPT-SoVITS base config)
 player/          Vite + TypeScript player
   server/api.ts    dev-server API: characters, TTS proxy + cache, saving exports, ProRes conversion
-  src/             UI (main.ts), stage rendering, playback, audio, script parser, exporters
+  src/             UI (main.ts), stage rendering, playback, audio, script parser, exporters,
+                   render.ts (offline batch renderer behind render.html)
+  scripts/render.mjs  headless batch-render CLI (npm run render)
   src/live2d/      Live2D wrapper vendored from holopet + Cubism Framework
   tests/           unit tests (npm test)
 scripts/         setup, TTS client, reference selection, evaluation, fine-tuning

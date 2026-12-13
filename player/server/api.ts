@@ -3,11 +3,17 @@
 //   POST /api/tts               {voice, text, lang?, speed?} -> audio/wav (cached on disk)
 //   POST /api/save?dir=&name=   raw body -> output/sessions/<dir>/<name>
 //   GET  /models/<id>/...       files from vendor/holopet/model
+//   GET  /api/emotions          config/emotions.json (emotion tag -> expression/motion)
+//   POST /api/render/file?name= raw body -> <render out>/<name>        (batch renderer)
+//   POST /api/render/start      {name,width,height,fps}: start an ffmpeg encode to <render out>/<name>
+//   POST /api/render/frames     raw RGBA frames (bottom-up, premultiplied) appended to the encode
+//   POST /api/render/end        finish the encode
+// <render out> is $PLAYER_RENDER_OUT (set by scripts/render.mjs) or output/renders.
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync, createReadStream } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { join, resolve, sep, extname } from 'node:path';
 
 const ROOT = resolve(__dirname, '..', '..');
@@ -15,6 +21,8 @@ const MODEL_ROOT = join(ROOT, 'vendor', 'holopet', 'model');
 const VOICES = join(ROOT, 'config', 'voices.json');
 const CACHE = join(ROOT, 'output', 'cache');
 const SESSIONS = join(ROOT, 'output', 'sessions');
+const RENDER_OUT = resolve(process.env.PLAYER_RENDER_OUT || join(ROOT, 'output', 'renders'));
+const EMOTIONS = join(ROOT, 'config', 'emotions.json');
 const TTS_BASE = process.env.TTS_URL || 'http://127.0.0.1:9880';
 
 type Voice = {
@@ -143,6 +151,27 @@ function convertToProRes(webm: string, fps: number) {
   });
 }
 
+/** One frame-by-frame encode at a time: raw RGBA frames in, VP9 WebM with alpha out. */
+let encode: { proc: ChildProcessWithoutNullStreams; out: string; done: Promise<void> } | null = null;
+
+function startEncode(name: string, width: number, height: number, fps: number) {
+  if (encode) encode.proc.kill();
+  mkdirSync(RENDER_OUT, { recursive: true });
+  const out = safeJoin(RENDER_OUT, name);
+  if (!out) throw new Error('bad output name');
+  const proc = spawn('ffmpeg', ['-v', 'error', '-y',
+    '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', 'pipe:0',
+    // WebGL rows are bottom-up and premultiplied; WebM alpha wants straight alpha.
+    '-vf', 'vflip,unpremultiply=inplace=1',
+    '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '26', '-row-mt', '1', '-deadline', 'good',
+    '-cpu-used', '4', '-auto-alt-ref', '0', out]);
+  let err = '';
+  proc.stderr.on('data', d => { err += d; });
+  const done = new Promise<void>((ok, fail) => proc.on('close', code => code === 0 ? ok() : fail(new Error(`ffmpeg ${code}: ${err}`))));
+  done.catch(() => undefined);
+  encode = { proc, out, done };
+}
+
 export function playerApi(): Plugin {
   return {
     name: 'player-api',
@@ -165,6 +194,35 @@ export function playerApi(): Plugin {
             res.setHeader('Content-Type', 'audio/wav');
             res.setHeader('X-TTS-Cached', String(cached));
             return createReadStream(file).pipe(res);
+          }
+          if (url.pathname === '/api/emotions' && req.method === 'GET') {
+            return sendJson(res, 200, existsSync(EMOTIONS) ? JSON.parse(readFileSync(EMOTIONS, 'utf-8')) : {});
+          }
+          if (url.pathname === '/api/render/file' && req.method === 'POST') {
+            const out = safeJoin(RENDER_OUT, url.searchParams.get('name') || '');
+            if (!out) return sendJson(res, 400, { error: 'bad name' });
+            mkdirSync(RENDER_OUT, { recursive: true });
+            writeFileSync(out, await readBody(req));
+            return sendJson(res, 200, { path: out });
+          }
+          if (url.pathname === '/api/render/start' && req.method === 'POST') {
+            const { name, width, height, fps } = JSON.parse((await readBody(req)).toString('utf-8'));
+            startEncode(name, width, height, fps);
+            return sendJson(res, 200, { ok: true });
+          }
+          if (url.pathname === '/api/render/frames' && req.method === 'POST') {
+            if (!encode) return sendJson(res, 409, { error: 'no encode in progress' });
+            const data = await readBody(req);
+            if (!encode.proc.stdin.write(data)) await new Promise(ok => encode!.proc.stdin.once('drain', ok));
+            return sendJson(res, 200, { ok: true });
+          }
+          if (url.pathname === '/api/render/end' && req.method === 'POST') {
+            if (!encode) return sendJson(res, 409, { error: 'no encode in progress' });
+            const job = encode;
+            encode = null;
+            job.proc.stdin.end();
+            await job.done;
+            return sendJson(res, 200, { path: job.out });
           }
           if (url.pathname === '/api/save' && req.method === 'POST') {
             const dir = (url.searchParams.get('dir') || 'session').replace(/[^\w.-]/g, '_');

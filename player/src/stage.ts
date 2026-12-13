@@ -66,6 +66,8 @@ export class Stage {
   private last = performance.now();
   private frameHooks: Array<() => void> = [];
   private loading = new Map<string, Promise<Actor>>();
+  /** In manual mode the rAF loop is idle and frames are produced by step() (offline rendering). */
+  manual = false;
 
   constructor(public canvas: HTMLCanvasElement) {
     if (!acquireCubismFramework()) throw new Error('Live2D Cubism Core failed to load');
@@ -105,8 +107,15 @@ export class Stage {
     return actor;
   }
 
+  /** Advance exactly `dt` seconds and draw one frame (manual mode). */
+  step(dt: number) {
+    for (const hook of [...this.frameHooks]) hook();
+    this.draw(dt);
+  }
+
   private loop = (now: number) => {
     requestAnimationFrame(this.loop);
+    if (this.manual) { this.last = now; return; }
     const dt = Math.min(Math.max((now - this.last) / 1000, 0.001), 0.1);
     this.last = now;
     for (const hook of [...this.frameHooks]) hook(); // copy: hooks may remove themselves
